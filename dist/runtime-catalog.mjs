@@ -2,6 +2,9 @@ export default {
   "noble": {
     "python": "3.12.3",
     "r": {
+      "4.5.1": {
+        "arm64": "sha256:cc9e2cefc8c0ba1dbcd4924e42fdbe8d9e2e2a4607588d1ea043fefda9fd53ec"
+      },
       "4.5.2": {
         "arm64": "sha256:3d2018093b4a0ff2acd65273082aec00a9d1b2606f0ac73b1beaa25ef37f7157"
       },
