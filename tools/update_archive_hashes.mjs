@@ -1,6 +1,8 @@
-import {readFileSync,writeFileSync} from "node:fs";
+import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from "node:fs";
+import {execFileSync} from "node:child_process";
+import {resolve} from "node:path";
 import catalog from "../dist/archive-hashes.mjs";
-import {archiveIdentity, CRAN, compareR, fetchArchived, pinRArchive} from "../dist/r-resolver.mjs";
+import {archiveIdentity, CRAN, fetchArchived, pinRArchive} from "../dist/r-resolver.mjs";
 
 const seed = [["rbugs","0.5-9.1"], ["maptools","1.1-8"]];
 const read = async (url) => {
@@ -21,22 +23,41 @@ async function register(name, version) {
 }
 for (const [name,version] of seed) await register(name,version);
 if (process.argv.includes("--refresh")) {
-  // Rotate through the official directory in bounded batches; the most recent old version comes first.
-  const html = await (await read(CRAN + "/Archive/")).text();
-  const names = [...new Set(Array.from(html.matchAll(/href="([A-Za-z][A-Za-z0-9.]*)\/"/g), m => m[1]))].sort();
-  if (!names.length) throw new Error("Empty CRAN Archive directory");
   const cursorPath = "tools/archive-cursor.txt";
-  const cursor = readFileSync(cursorPath,"utf8").trim();
-  const start = names.findIndex((name) => name > cursor);
-  const batch = names.slice(start < 0 ? 0 : start, (start < 0 ? 0 : start) + 24);
-  for (const name of batch) {
-    try {
-      const listing = await (await read(CRAN + "/Archive/" + name + "/")).text();
-      const versions = Array.from(listing.matchAll(/href="([A-Za-z0-9.]+)_([0-9]+(?:[.-][0-9]+)*)\.tar\.gz"/g))
-        .filter((match) => match[1] === name).map((match) => match[2]).sort((a,b) => compareR(b,a));
-      for (const version of versions.slice(0,2)) await register(name,version);
-    } catch (error) { console.warn(name, error.message); }
+  const cursor = readFileSync(cursorPath, "utf8").trim();
+  mkdirSync("_tmp", {recursive:true});
+  const tmp = mkdtempSync(resolve("_tmp/cran-index-"));
+  try {
+    const index = resolve(tmp, "archive.rds");
+    const mirrors = [CRAN, "https://cran.r-project.org/src/contrib"];
+    for (const [i, mirror] of mirrors.entries()) {
+      const url = mirror + "/Meta/archive.rds";
+      try {
+        const bytes = await (await read(url)).arrayBuffer();
+        writeFileSync(index, Buffer.from(bytes));
+        break;
+      } catch (error) {
+        console.warn(url, error.message);
+        if (i === mirrors.length - 1) throw error;
+      }
+    }
+    const rows = execFileSync("Rscript", ["--vanilla", "tools/read_archive_index.R", index, cursor],
+      {encoding:"utf8", env:{...process.env, TMPDIR:tmp}}).trimEnd().split("\n");
+    const initialSize = Object.keys(catalog).length;
+    for (const row of rows) {
+      const [name, versions] = row.split("\t");
+      for (const version of versions.split(",")) {
+        try {
+          await register(name, version);
+        } catch (error) {
+          console.warn(name, version, error.message);
+        }
+      }
+    }
+    writeFileSync(cursorPath, rows.at(-1).split("\t")[0] + "\n");
+    console.log("CRAN Archive:", rows.length, "packages checked,", Object.keys(catalog).length - initialSize, "new artifact hashes");
+  } finally {
+    rmSync(tmp, {recursive:true, force:true});
   }
-  writeFileSync(cursorPath,batch.at(-1) + "\n");
 }
 writeFileSync("dist/archive-hashes.mjs","export default " + JSON.stringify(catalog,null,2) + ";\n");

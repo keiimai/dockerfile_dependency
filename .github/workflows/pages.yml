@@ -57,6 +57,12 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: |
           if [[ "$EVENT" != push ]]; then
+            if ! command -v Rscript >/dev/null; then
+              sudo apt-get update
+              sudo apt-get install -y --no-install-recommends r-base-core
+            fi
+            mkdir -p _tmp/r-temp
+            TMPDIR="$PWD/_tmp/r-temp" Rscript --vanilla tests/test_archive_index.R
             node tools/update_archive_hashes.mjs --refresh
           else
             node tools/update_archive_hashes.mjs
