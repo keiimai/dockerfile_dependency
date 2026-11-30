@@ -3,12 +3,12 @@ import records from "../dist/build-records.mjs";
 import catalog from "../dist/runtime-catalog.mjs";
 import http from "node:http";
 import {spawn} from "node:child_process";
-import {mkdir,readFile} from "node:fs/promises";
+import {mkdir, mkdtemp, readFile} from "node:fs/promises";
 import {setTimeout as delay} from "node:timers/promises";
 import {resolve} from "node:path";
 
-const root = resolve("dist"), profile = resolve("_tmp/browser-profile");
-await mkdir(profile,{recursive:true});
+const root = resolve("dist");
+await mkdir("_tmp", {recursive:true});
 const server = http.createServer(async (req,res) => {
   const path = new URL(req.url,"http://localhost").pathname;
   try {
@@ -19,8 +19,33 @@ const server = http.createServer(async (req,res) => {
   } catch { res.writeHead(404).end(); }
 });
 await new Promise(ok => server.listen(0,"127.0.0.1",ok));
-const browser = spawn("google-chrome",["--headless","--disable-gpu","--no-sandbox","--remote-debugging-port=0",
-  "--user-data-dir=" + profile,"about:blank"],{stdio:"ignore"});
+async function launchBrowser() {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const profile = await mkdtemp(resolve("_tmp/browser-profile-"));
+    const child = spawn("google-chrome", ["--headless", "--disable-gpu", "--no-sandbox", "--remote-debugging-port=0",
+      "--user-data-dir=" + profile, "about:blank"], {stdio:["ignore", "ignore", "pipe"]});
+    let diagnostics = "";
+    let spawnError;
+    child.stderr.on("data", (chunk) => { diagnostics = (diagnostics + chunk).slice(-3000); });
+    child.once("error", (error) => { spawnError = error; });
+    const deadline = Date.now() + 45000;
+    while (Date.now() < deadline && !spawnError && child.exitCode === null && child.signalCode === null) {
+      let activePort;
+      try {
+        activePort = await readFile(resolve(profile, "DevToolsActivePort"), "utf8");
+      } catch (error) {
+        if (error.code !== "ENOENT") { child.kill(); throw error; }
+      }
+      const port = Number(activePort?.split("\n")[0]);
+      if (Number.isInteger(port) && port > 0 && port <= 65535) return {child, port};
+      await delay(100);
+    }
+    child.kill();
+    console.error("Chrome startup attempt", attempt, spawnError?.message ?? diagnostics);
+  }
+  throw new Error("Chrome did not open its debugging port in either startup attempt.");
+}
+let browser;
 async function until(fn,timeout=18000) {
   const end = Date.now()+timeout;
   let error;
@@ -28,7 +53,9 @@ async function until(fn,timeout=18000) {
   throw new Error("Browser expectation timed out: " + (error?.message ?? fn));
 }
 try {
-  const port = await until(async () => (await readFile(profile+"/DevToolsActivePort","utf8")).split("\n")[0]);
+  const started = await launchBrowser();
+  browser = started.child;
+  const port = started.port;
   const tabs = await (await fetch("http://localhost:"+port+"/json/list")).json();
   const ws = new WebSocket(tabs.find(t=>t.type==="page").webSocketDebuggerUrl);
   await new Promise(ok=>ws.addEventListener("open",ok,{once:true}));
@@ -148,4 +175,4 @@ try {
     console.log("Chromium: supported versions, partial report, timeout, isolated APT retry and recovered Dockerfile verified.");
   }
   ws.close();
-} finally { browser.kill(); server.close(); }
+} finally { browser?.kill(); server.close(); }
