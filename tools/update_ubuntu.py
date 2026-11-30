@@ -6,13 +6,17 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import gzip
+from http.client import IncompleteRead
 import hashlib
 import json
 import lzma
 import os
 import subprocess
+import time
 from pathlib import Path
 import re
+from socket import gaierror
+from urllib.error import ContentTooShortError, HTTPError, URLError
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,14 +27,46 @@ LIBRARY = re.compile(rb"^(?:usr/)?lib/(?:aarch64-linux-gnu/(?:[^/\s]+/)*)?(lib[^
 PACKAGE = re.compile(rb"[a-z0-9][a-z0-9+.-]*")
 
 
-def download(url, target):
-    """Download and calculate SHA-256 in a single pass."""
-    sha256 = hashlib.sha256()
-    with urllib.request.urlopen(url, timeout=90) as source, target.open("wb") as out:
-        while chunk := source.read(1024 * 1024):
-            sha256.update(chunk)
-            out.write(chunk)
-    return sha256.hexdigest()
+RETRY_DELAYS = (3, 9, 27)
+
+
+def transient_failure(error):
+    if isinstance(error, HTTPError):
+        return error.code in (408, 429, 500, 502, 503, 504)
+    if isinstance(error, ContentTooShortError):
+        return True
+    reason = error.reason if isinstance(error, URLError) else error
+    return isinstance(reason, (TimeoutError, ConnectionError, gaierror, IncompleteRead))
+
+
+def download(url, target, *, expected_sha256=None):
+    """Publish a complete download only after its optional expected digest matches."""
+    partial = target.with_name(target.name + ".part")
+    try:
+        for attempt in range(len(RETRY_DELAYS) + 1):
+            digest = hashlib.sha256()
+            try:
+                with urllib.request.urlopen(url, timeout=90) as source, partial.open("wb") as out:
+                    for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                        out.write(chunk)
+                        digest.update(chunk)
+                    length = source.headers.get("Content-Length")
+                    if length is not None and out.tell() != int(length):
+                        raise ContentTooShortError(f"Incomplete response from {url}", None)
+            except (URLError, TimeoutError, ConnectionError, IncompleteRead) as error:
+                if not transient_failure(error) or attempt == len(RETRY_DELAYS):
+                    raise RuntimeError(f"Could not download {url} (attempt {attempt + 1}): {error}") from error
+                delay = RETRY_DELAYS[attempt]
+                print(f"Retrying {url} in {delay}s after attempt {attempt + 1}: {error}", flush=True)
+                time.sleep(delay)
+                continue
+            actual = digest.hexdigest()
+            if expected_sha256 is not None and actual != expected_sha256:
+                raise ValueError(f"SHA-256 mismatch: {url}")
+            partial.replace(target)
+            return actual
+    finally:
+        partial.unlink(missing_ok=True)
 
 
 def release_indexes(base, suite, scratch):
@@ -105,8 +141,7 @@ def contents(path):
 def verified_index(source, scratch):
     target = scratch / (source["suite"] + "-" + source["path"].replace("/", "-"))
     if not target.exists():
-        if download(source["url"], target) != source["sha256"]:
-            raise ValueError(f"SHA-256 mismatch: {source['url']}")
+        download(source["url"], target, expected_sha256=source["sha256"])
         print(f"Verified {source['url']}", flush=True)
     return target
 

@@ -3,6 +3,7 @@ name: Refresh runtime catalog and publish Pages
 'on':
   push:
     branches: [main]
+  workflow_dispatch:
   schedule:
     - cron: '37 3 * * 1'
 
@@ -14,6 +15,7 @@ concurrency:
 
 jobs:
   prepare:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 180
     permissions:
@@ -29,7 +31,7 @@ jobs:
         run: |
           first_monday=$(date -u -d '2026-11-30 00:00:00' +%s)
           now=$(date -u +%s)
-          if [[ "$EVENT_NAME" == push ]] || (( now >= first_monday && ((now - first_monday) / 604800) % 2 == 0 )); then
+          if [[ "$EVENT_NAME" != schedule ]] || (( now >= first_monday && ((now - first_monday) / 604800) % 2 == 0 )); then
             echo 'publish=true' >> "$GITHUB_OUTPUT"
           else
             echo 'publish=false' >> "$GITHUB_OUTPUT"
@@ -44,7 +46,7 @@ jobs:
           docker info
           test "$(uname -m)" = aarch64
       - name: Check official catalogs
-        if: github.event_name == 'schedule' && steps.cadence.outputs.publish == 'true'
+        if: github.event_name != 'push' && steps.cadence.outputs.publish == 'true'
         run: python3 -B tools/update_catalog.py
       - name: Backfill digest evidence on source changes
         if: github.event_name == 'push' && steps.cadence.outputs.publish == 'true'
@@ -54,7 +56,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
         run: |
-          if [[ "$EVENT" == schedule ]]; then
+          if [[ "$EVENT" != push ]]; then
             node tools/update_archive_hashes.mjs --refresh
           else
             node tools/update_archive_hashes.mjs

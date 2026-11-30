@@ -52,4 +52,5 @@ GitHub アカウントや GitHub Pages の設定は不要です。調査はブ�
 - ローカルで画面を確認するには、リポジトリのルートで `python3 -m http.server 8765 --bind 127.0.0.1 --directory dist` を実行し、[http://127.0.0.1:8765/](http://127.0.0.1:8765/) を開きます。
 - ローカルの更新は `python3 -B tools/update_catalog.py` で実行できます。Python、Node.js、gpgv、Ubuntu公式のarchive keyringが必要です。標準パス以外では `UBUNTU_ARCHIVE_KEYRING` に信頼済み鍵束の絶対パスを指定します。各索引は署名済みReleaseのSHA-256と照合します。日時を指定して両OSの索引を再生成する例は `python3 -B tools/update_catalog.py --force-index --snapshot 20261127T210000Z` です。取得元とスナップショット日時は調査記録に含まれます。 [Ubuntu Snapshot Service](https://snapshot.ubuntu.com/)
 - 回帰テストは `node --test tests/*.test.mjs` と `python3 -B -m unittest discover -s tests -p 'test_*.py'` で実行します。
+- Ubuntu Snapshot が一時的に応答できない場合、同じURLの取得を最大3回再試行します。取得が完了しない場合や署名・SHA-256が一致しない場合は、直前の公開版を維持します。管理者は Actions タブの「Refresh runtime catalog and publish Pages」から `main` で「Run workflow」を選ぶと、隔週更新と同じ処理を再実行できます。
 - 更新・公開の実行結果はActionsタブに記録されます。GitHubは活動のない公開リポジトリの定期実行を60日で停止する場合があります。その場合は管理者が該当ワークフローを再有効化できます。 [GitHubの定期実行の仕様](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
