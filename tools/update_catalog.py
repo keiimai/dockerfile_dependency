@@ -15,7 +15,7 @@ import tempfile
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from update_ubuntu import ROOT, packages, snapshot_sources, update, verified_index
+from update_ubuntu import FIELDS, ROOT, packages, snapshot_sources, update, verified_index
 
 CRAN = "https://cloud.r-project.org/src/base/"
 PYTHON_DOWNLOADS = "https://www.python.org/downloads/source/"
@@ -212,8 +212,9 @@ def refresh_r(catalog):
 
 
 def runtime_rows(rows, suite):
-    return {tuple(row) for row in rows
-            if row[-2:] == [suite, "main"] and PYTHON_PACKAGE.fullmatch(row[0])}
+    # Compare the package metadata relevant to the runtime, including with older saved indexes.
+    return {tuple(row[:len(FIELDS)]) for row in rows
+            if row[len(FIELDS):len(FIELDS) + 2] == [suite, "main"] and PYTHON_PACKAGE.fullmatch(row[0])}
 
 
 def runtime_changed(saved, sources, scratch):

@@ -1,4 +1,4 @@
-import { inspectApt } from "./apt-resolver.mjs?v=verification-1";
+import { inspectApt } from "./apt-resolver.mjs?v=dependency-csv-1";
 import { pythonAptPackages, pythonBuildPackages, pythonRuntimeChoice, selectPythonBase } from "./dockerfile.mjs?v=verification-1";
 import { inspectPython } from "./python-resolver.mjs?v=verification-1";
 import catalog from "./runtime-catalog.mjs?v=verification-1";

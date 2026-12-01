@@ -103,18 +103,21 @@ class CatalogTests(unittest.TestCase):
                         updater.rocker_image("4.6.10", "token")
 
     def test_probes_python_updates_without_refreshing_for_unrelated_packages(self):
+        def row(name, version):
+            return [name, version, "arm64", *([""] * (len(updater.FIELDS) - 3)), "resolute-updates", "main"]
+
         for version, needs_refresh in [("3.14.4-1", False), ("3.14.5-1", True)]:
             old = {"suite": "resolute-updates", "path": updater.MAIN_PACKAGES, "sha256": "old"}
             new = {**old, "sha256": "new"}
             saved = {"sources": [old], "packages": [
-                ["python3.14", "3.14.4-1", "resolute-updates", "main"],
-                ["libgdal-dev", "1.0", "resolute-updates", "main"],
+                row("python3.14", "3.14.4-1"),
+                row("libgdal-dev", "1.0"),
             ]}
             with (
                 patch.object(updater, "verified_index"),
                 patch.object(updater, "packages", return_value=iter([
-                    ["python3.14", version, "resolute-updates", "main"],
-                    ["libgdal-dev", "2.0", "resolute-updates", "main"],
+                    row("python3.14", version) + ["pool/python.deb", "a" * 64],
+                    row("libgdal-dev", "2.0") + ["pool/gdal.deb", "b" * 64],
                 ])),
             ):
                 self.assertIs(updater.runtime_changed(saved, [new], Path(".")), needs_refresh)

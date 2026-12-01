@@ -1,15 +1,16 @@
 import catalog from "./runtime-catalog.mjs?v=verification-1";
 import { TARGETS } from "./targets.mjs?v=verification-1";
-import { APT_NAME, inspectApt, loadAptIndex } from "./apt-resolver.mjs?v=verification-1";
+import { APT_NAME, inspectApt, loadAptIndex } from "./apt-resolver.mjs?v=dependency-csv-1";
 import { dockerfileBlockers, dockerfileHashes, makeDockerfile, pythonRuntimeChoice, selectBase, rVersions, PYTHON_RUNTIME } from "./dockerfile.mjs?v=verification-1";
 import { PYTHON_NAME, normalizePythonName } from "./python-packaging.mjs?v=verification-1";
-import { applyPythonIndex, inspectPythonTarget, pythonVersionChoices } from "./python-investigation.mjs?v=verification-1";
+import { applyPythonIndex, inspectPythonTarget, pythonVersionChoices } from "./python-investigation.mjs?v=dependency-csv-1";
 import { PYPI } from "./python-resolver.mjs?v=verification-1";
 import { CRAN, CRAN_HISTORY, PACKAGE_NAME, R_VERSION, UNIVERSE, inspectR, pinRArchive } from "./r-resolver.mjs?v=verification-1";
 
 import { minimumVersions, supportedRuntime } from "./runtime-policy.mjs";
 import { buildEvidence } from "./build-evidence.mjs";
 import { setupSharing } from "./share-settings.mjs";
+import { dependencyCsv } from "./dependency-csv.mjs";
 
 const $ = (id) => document.getElementById(id);
 const form = $("investigate");
@@ -23,6 +24,7 @@ const aptPackages = $("apt-packages");
 const results = $("results");
 const dockerButton = $("download-dockerfile");
 const reportButton = $("download-report");
+const csvButton = $("download-dependencies");
 const labels = {
   ok: "確認", pending: "判定保留", review: "要確認", alternative: "複数候補",
   fetch: "取得失敗", missing: "見つからない", conflict: "競合", neutral: "未調査",
@@ -506,7 +508,10 @@ function render(report, dockerfile) {
   $("docker-preview").open = false;
   $("docker-code").textContent = dockerfile;
   dockerButton.disabled = !dockerfile;
-  reportButton.disabled = false;
+  reportButton.disabled = csvButton.disabled = false;
+  $("dependency-csv-note").textContent = report.aptLoading ? "依存一覧 CSV は現在の結果を保存します。Ubuntu を含めるには索引の照合後に保存してください。" :
+    aptError ? "依存一覧 CSV は現在の結果を保存します。Ubuntu の依存一覧を含めるには索引を再試行してください。" :
+      "";
   const openApt = apt?.evidence.some((row) => row.status === "review");
   const exportNote = $("export-note");
   if (report.aptLoading) {
@@ -546,7 +551,7 @@ function clearResult() {
   generation++;
   setBusy(false);
   latest = undefined;
-  dockerButton.disabled = reportButton.disabled = true;
+  dockerButton.disabled = reportButton.disabled = csvButton.disabled = true;
   $("active").hidden = true;
   $("waiting").hidden = true;
   $("empty").hidden = false;
@@ -688,6 +693,9 @@ form.addEventListener("input", () => {
 form.addEventListener("invalid", clearResult, true);
 dockerButton.addEventListener("click", () => {
   if (latest?.dockerfile) download("Dockerfile", "application/octet-stream", latest.dockerfile);
+});
+csvButton.addEventListener("click", () => {
+  if (latest) download("dependencies.csv", "text/csv;charset=utf-8", dependencyCsv(latest.report));
 });
 reportButton.addEventListener("click", () => {
   if (latest) download("dependency-report.json", "application/json", JSON.stringify(latest.report, null, 2) + "\n");

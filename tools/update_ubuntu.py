@@ -23,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 COMPONENTS = ("main", "restricted", "universe", "multiverse")
 FIELDS = ("Package", "Version", "Architecture", "Depends", "Pre-Depends",
           "Provides", "Multi-Arch", "Conflicts", "Breaks", "Source")
+ARTIFACT_FIELDS = ("Filename", "SHA256")
 LIBRARY = re.compile(rb"^(?:usr/)?lib/(?:aarch64-linux-gnu/(?:[^/\s]+/)*)?(lib[^/\s]+\.so(?:\.[^/\s]+)?)$")
 PACKAGE = re.compile(rb"[a-z0-9][a-z0-9+.-]*")
 
@@ -111,7 +112,7 @@ def paragraphs(stream):
                 record = {}
         elif not line.startswith((" ", "\t")):
             key, _, value = line.partition(": ")
-            if key in FIELDS:
+            if key in FIELDS or key in ARTIFACT_FIELDS:
                 record[key] = value.strip()
     if record:
         yield record
@@ -122,7 +123,8 @@ def packages(path, source):
         for record in paragraphs(stream):
             if record["Architecture"] in ("arm64", "all"):
                 yield [*(record.get(field, "") for field in FIELDS),
-                       source["suite"], source["path"].split("/")[0]]
+                       source["suite"], source["path"].split("/")[0],
+                       *(record.get(field, "") for field in ARTIFACT_FIELDS)]
 
 
 def contents(path):
@@ -187,7 +189,7 @@ def update(snapshot, scratch, release="noble", *, sources=None, destination=None
         "suites": suites,
         "components": COMPONENTS,
         "sources": sources,
-        "fields": (*FIELDS, "Suite", "Component"),
+        "fields": (*FIELDS, "Suite", "Component", *ARTIFACT_FIELDS),
         "packages": sorted(rows),
         "libraries": {name: sorted(names) for name, names in sorted(libraries.items())},
     }

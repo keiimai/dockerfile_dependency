@@ -7,7 +7,7 @@
   <meta name="color-scheme" content="light dark">
   <title>パッケージの依存調査</title>
   <link rel="stylesheet" href="./style.css?v=share-1">
-  <script type="module" src="./app.mjs?v=share-1"></script>
+  <script type="module" src="./app.mjs?v=dependency-csv-1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -117,9 +117,11 @@
             <h3 id="export-title">ダウンロード</h3>
             <div class="actions">
               <button type="button" class="primary" id="download-dockerfile">Dockerfile</button>
+              <button type="button" class="secondary" id="download-dependencies">依存一覧（CSV）</button>
               <button type="button" class="secondary" id="download-report">調査記録（JSON）</button>
             </div>
             <div id="export-note" class="hint"></div>
+            <p id="dependency-csv-note" class="hint"></p>
             <section id="r-source-pinning" aria-labelledby="r-pinning-title" hidden>
               <h4 id="r-pinning-title">R の配布物を照合</h4>
               <p class="hint">次のリンクから配布物を保存し、ファイルを選ぶと SHA-256 を計算します。ファイルはこのブラウザ内で読み取ります。</p>

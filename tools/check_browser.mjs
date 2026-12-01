@@ -96,6 +96,12 @@ try {
       el("submit").click();
     })()`);
     const ready = () => until(() => evaluate("!document.getElementById('download-dockerfile').disabled"), 50000);
+    const saveCsv = async () => {
+      const folder = await mkdtemp(resolve("_tmp/dependencies-"));
+      await call("Browser.setDownloadBehavior", {behavior:"allow", downloadPath:folder});
+      await evaluate("document.getElementById('download-dependencies').click()");
+      return until(() => readFile(resolve(folder, "dependencies.csv"), "utf8"));
+    };
     await enter("r", "rbugs");
     await ready();
     await evaluate("document.getElementById('download-report').click()");
@@ -110,6 +116,10 @@ try {
     assert.equal(report.buildEvidence, null, "a recorded multi-package R build must not match a single package");
     await evaluate("document.getElementById('download-dockerfile').click()");
     assert((await until(() => readFile(downloads + "/Dockerfile","utf8"))).includes(archive.sha256));
+    const rCsv = await saveCsv();
+    const rbugs = report.r.nodes.find(({name}) => name === "rbugs");
+    assert(rCsv.startsWith('\uFEFF"ecosystem","package","version"'));
+    assert(rCsv.split("\r\n").some((line) => line.startsWith('"r","rbugs","' + rbugs.version + '"') && line.includes(archive.sha256)));
     const checked = records.findLast(row => row.scope === "python-runtime" && row.release === "noble" &&
       row.version === catalog.pythonSeries[row.series] && row.snapshot === catalog.noble.snapshot);
     assert(checked, "expected a native runtime check for the current snapshot");
@@ -120,7 +130,13 @@ try {
     assert(evidence.includes("CPython " + checked.version + " のビルド・起動を確認"));
     assert(evidence.includes("入力した Python パッケージの導入は未検証"));
     assert.equal(await evaluate("document.querySelector('#verification-scope a')?.href"), checked.source);
-    console.log("Published Pages: CRAN Archive, PyPI, bundled archive evidence and both download files verified.");
+    const pythonCsv = await saveCsv();
+    const dockerfile = await evaluate("document.getElementById('docker-code').textContent");
+    const wheelHash = dockerfile.match(/--hash=sha256:([a-f0-9]{64})/)[1];
+    const rows = pythonCsv.split("\r\n");
+    assert(rows.some((line) => line.startsWith('"python","idna",') && line.includes(wheelHash)));
+    assert(rows.some((line) => line.startsWith('"ubuntu",') && /"pinned",".+?","deb","https:\/\/snapshot\.ubuntu\.com\/ubuntu\/.+?\.deb","[a-f0-9]{64}","https:\/\/snapshot\.ubuntu\.com\/ubuntu\/.+?\/Packages\.xz"/.test(line)));
+    console.log("Published Pages: R, Python and Ubuntu artifact hashes in CSV, Dockerfile and JSON downloads verified.");
   } else {
     await call("Page.navigate",{url:"http://127.0.0.1:"+server.address().port});
     await until(()=>evaluate("document.querySelector('#r-version')?.options.length > 1"));
@@ -204,12 +220,15 @@ try {
     assert(await evaluate("el('input-error').textContent.includes('3.10')"));
     assert(await evaluate("choose('language','r');choose('r-version','4.6.1');enter('packages','Demo');el('submit').click(); !el('waiting').hidden && el('empty').hidden"));
     await until(()=>evaluate("!el('active').hidden && el('waiting').hidden && el('verification-scope').textContent.includes('1 件')"));
-    assert(await evaluate("!el('packages').disabled && el('download-dockerfile').disabled && counts.r===1"));
+    assert(await evaluate("!el('packages').disabled && !el('download-dependencies').disabled && el('download-dockerfile').disabled && counts.r===1"));
+    assert(await evaluate("el('dependency-csv-note').textContent.includes('照合後')"));
     await until(()=>evaluate("!el('apt-retry').hidden"));
     assert(await evaluate("el('results').textContent.includes('タイムアウト') && el('download-dockerfile').disabled"));
+    assert(await evaluate("el('dependency-csv-note').textContent.includes('再試行')"));
     await evaluate("el('apt-retry').click()");
     await until(()=>evaluate("!el('download-dockerfile').disabled"));
     assert(await evaluate("counts.r===1 && counts.apt===2 && el('docker-code').textContent.includes('libgdal-dev=')"));
+    assert(await evaluate("el('dependency-csv-note').textContent === ''"));
     await evaluate("choose('target-os','resolute');choose('language','python');choose('r-version','3.14');enter('packages','demo');el('submit').click()");
     await until(()=>evaluate("counts.py===1 && counts.metadata===1 && !el('active').hidden && el('verification-scope').textContent.includes('Python wheel')"));
     assert(await evaluate("el('download-dockerfile').disabled && el('run-status').textContent.includes('Ubuntu 索引')"));

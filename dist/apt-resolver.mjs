@@ -70,20 +70,29 @@ export function parseAptIndex(payload) {
   const real = new Map();
   const virtual = new Map();
   const byKey = new Map();
+  const indexes = new Map((snapshot.sources ?? []).filter(({kind}) => kind === "Packages")
+    .map(({suite, path, url}) => [suite + "/" + path.split("/")[0], url]));
   for (const row of packages) {
     const [name, version, arch, depends, preDepends, provides, multiArch,
-      conflicts, breaks, source, suite, component] = row;
+      conflicts, breaks, source, suite, component, filename, sha256] = row;
     if (!APT_NAME.test(name) || !aptVersion.test(version)) {
       throw new Error("Ubuntu 索引に解釈できないパッケージ名または版があります: " + name + " " + version);
     }
     const key = [name, version, arch].join(":");
     const location = suite + "/" + component;
-    if (byKey.has(key)) {
-      byKey.get(key).locations.push(location);
+    const distribution = /^pool\/(?:[a-zA-Z0-9.+_~:-]+\/)*[a-zA-Z0-9.+_~:-]+\.deb$/.test(filename ?? "") &&
+      !filename.split("/").includes("..") && /^[0-9a-f]{64}$/.test(sha256 ?? "")
+      ? {url: snapshot.base + "/" + filename, sha256, hashSource: indexes.get(location)}
+      : null;
+    const existing = byKey.get(key);
+    if (existing) {
+      existing.locations.push(location);
+      if (distribution && !existing.distributions.some(({url, sha256}) =>
+        url === distribution.url && sha256 === distribution.sha256)) existing.distributions.push(distribution);
       continue;
     }
     const item = { key, name, version, arch, depends, preDepends, provides, multiArch,
-      conflicts, breaks, source, locations: [location] };
+      conflicts, breaks, source, locations: [location], distributions: distribution ? [distribution] : [] };
     byKey.set(key, item);
     add(real, name, item);
     for (const token of provides.split(",").filter(Boolean).map(parse)) {
@@ -105,6 +114,7 @@ export function loadAptIndex(release = "noble", snapshot) {
     const pending = (async () => {
       const url = new URL("./data/ubuntu-" + release + "-arm64.json.gz", import.meta.url);
       if (snapshot) url.searchParams.set("snapshot", snapshot);
+      url.searchParams.set("fields", "distribution");
       const res = await fetch(url, {signal: AbortSignal.timeout(15000)});
       if (!res.ok || !res.body) throw new Error("Ubuntu 索引 HTTP " + res.status);
       const json = res.body.pipeThrough(new DecompressionStream("gzip"));

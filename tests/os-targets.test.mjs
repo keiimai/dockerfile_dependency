@@ -43,6 +43,13 @@ test("uses a separate official index and fixed images for each OS", async () => 
       const base = selectPythonBase(patch, index, release, apt);
       assert.equal(base.status, "ok");
       assert.equal(apt.plan.status, "ok");
+      const {distributions} = apt.records.find(({key}) => key === apt.pins[0].key);
+      assert(distributions.length > 0);
+      for (const {sha256, url, hashSource} of distributions) {
+        assert.match(sha256, /^[a-f0-9]{64}$/);
+        assert(url.startsWith(index.snapshot.base + "/pool/") && url.endsWith(".deb"));
+        assert(index.snapshot.sources.some((source) => source.kind === "Packages" && source.url === hashSource));
+      }
       assert.equal(base.pythonVersion, patch);
       assert.equal(base.image, target.image);
       assert.match(index.real.get("libc6")[0].version, new RegExp("^2\\." + target.glibc + "[-+]"));
