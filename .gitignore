@@ -1,0 +1,18 @@
+# エディター・OS のローカル設定
+.vscode/
+*.code-workspace
+.DS_Store
+.Rproj.user/
+.Rhistory
+.RData
+
+# リポジトリ内の作業用ファイルと生成物
+/_tmp/
+/artifact/
+/root/artifact/
+
+# 開発環境とキャッシュ
+node_modules/
+.venv/
+__pycache__/
+*.pyc
