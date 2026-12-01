@@ -127,6 +127,8 @@ try {
     const local = "http://127.0.0.1:" + server.address().port;
     await call("Emulation.setDeviceMetricsOverride", {width: 1280, height: 800, deviceScaleFactor: 1, mobile: false});
     await call("Emulation.setEmulatedMedia", {features: [{name: "prefers-color-scheme", value: "dark"}]});
+    await call("Page.bringToFront");
+    await call("Emulation.setFocusEmulationEnabled", {enabled: true});
     await call("Browser.grantPermissions", {origin: local, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"]});
     await evaluate(`
       const field = id => document.getElementById(id);
@@ -143,8 +145,11 @@ try {
       field("share-conditions").click();`);
     assert(await evaluate("field('share-dialog').open && field('share-dialog').scrollWidth <= field('share-dialog').clientWidth"));
     const sharedUrl = await evaluate("field('share-url').value");
-    await evaluate("field('share-copy').click()");
-    await until(() => evaluate("field('copy-status').textContent === 'コピーしました。'"));
+    assert(await evaluate("document.hasFocus() && document.activeElement === field('share-copy')"));
+    await call("Input.dispatchKeyEvent", {type: "rawKeyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13});
+    await call("Input.dispatchKeyEvent", {type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13});
+    const copied = await until(() => evaluate("field('copy-status').textContent"));
+    assert.equal(copied, "コピーしました。");
     assert.equal(await evaluate("navigator.clipboard.readText()"), sharedUrl);
     await evaluate("Object.defineProperty(navigator, 'clipboard', {value: undefined, configurable: true}); field('share-copy').click()");
     assert(await evaluate("document.activeElement === field('share-url') && field('copy-status').textContent.includes('リンクを選択')"));
