@@ -27,14 +27,14 @@ export function setupSharing({read, restore}) {
   document.getElementById("share-close").addEventListener("click", () => dialog.close());
   document.getElementById("share-copy").addEventListener("click", async () => {
     const url = urlField.value;
+    urlField.focus();
+    urlField.select();
+    copyStatus.textContent = "リンクを選択しました。端末のコピー操作でも保存できます。";
     try {
       await navigator.clipboard.writeText(url);
       if (dialog.open && urlField.value === url) copyStatus.textContent = "コピーしました。";
     } catch {
-      if (!dialog.open || urlField.value !== url) return;
-      urlField.focus();
-      urlField.select();
-      copyStatus.textContent = "リンクを選択しました。端末のコピー操作で保存してください。";
+      // Keep the selected link and keyboard copy instruction available.
     }
   });
   document.getElementById("investigate").addEventListener("input", () => { notice.hidden = true; });

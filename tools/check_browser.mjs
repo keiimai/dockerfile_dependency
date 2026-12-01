@@ -22,7 +22,8 @@ await new Promise(ok => server.listen(0,"127.0.0.1",ok));
 async function launchBrowser() {
   for (let attempt = 1; attempt <= 2; attempt++) {
     const profile = await mkdtemp(resolve("_tmp/browser-profile-"));
-    const child = spawn("google-chrome", ["--headless", "--disable-gpu", "--no-sandbox", "--remote-debugging-port=0",
+    const displayFlags = process.env.DISPLAY ? ["--ozone-platform=x11"] : ["--headless"];
+    const child = spawn("google-chrome", [...displayFlags, "--disable-gpu", "--no-sandbox", "--remote-debugging-port=0",
       "--user-data-dir=" + profile, "about:blank"], {stdio:["ignore", "ignore", "pipe"]});
     let diagnostics = "";
     let spawnError;
@@ -146,9 +147,13 @@ try {
     assert(await evaluate("field('share-dialog').open && field('share-dialog').scrollWidth <= field('share-dialog').clientWidth"));
     const sharedUrl = await evaluate("field('share-url').value");
     assert(await evaluate("document.hasFocus() && document.activeElement === field('share-copy')"));
-    await call("Input.dispatchKeyEvent", {type: "rawKeyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13});
-    await call("Input.dispatchKeyEvent", {type: "keyUp", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13});
-    const copied = await until(() => evaluate("field('copy-status').textContent"));
+    const point = await evaluate(`(() => {
+      const rect = field('share-copy').getBoundingClientRect();
+      return {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2};
+    })()`);
+    await call("Input.dispatchMouseEvent", {type: "mousePressed", ...point, button: "left", clickCount: 1});
+    await call("Input.dispatchMouseEvent", {type: "mouseReleased", ...point, button: "left", clickCount: 1});
+    const copied = await until(() => evaluate("field('copy-status').textContent === 'コピーしました。' && field('copy-status').textContent"));
     assert.equal(copied, "コピーしました。");
     assert.equal(await evaluate("navigator.clipboard.readText()"), sharedUrl);
     await evaluate("Object.defineProperty(navigator, 'clipboard', {value: undefined, configurable: true}); field('share-copy').click()");
