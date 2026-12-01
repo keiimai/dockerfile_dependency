@@ -6,8 +6,8 @@
   <meta name="description" content="CRAN と PyPI の公開メタデータから R または Python と Ubuntu の依存を調べ、Dockerfile の参考例を生成します。">
   <meta name="color-scheme" content="light dark">
   <title>パッケージの依存調査</title>
-  <link rel="stylesheet" href="./style.css?v=cpython-source-1">
-  <script type="module" src="./app.mjs?v=verification-1"></script>
+  <link rel="stylesheet" href="./style.css?v=share-1">
+  <script type="module" src="./app.mjs?v=share-1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -30,8 +30,10 @@
       <section class="card input-card" aria-labelledby="input-title">
         <div class="card-head">
           <h2 id="input-title">調査条件</h2>
+          <button type="button" class="secondary share-trigger" id="share-conditions" aria-haspopup="dialog">条件を共有</button>
         </div>
         <form id="investigate">
+          <p id="shared-notice" class="shared-notice" role="status" hidden></p>
           <div class="field">
             <label for="target-os">OS</label>
             <select id="target-os" name="target-os">
@@ -87,8 +89,20 @@
           <p>言語とバージョンを選び、パッケージ名を入力して調査を開始してください。</p>
         </div>
 
+        <div id="waiting" class="empty" hidden>
+          <progress aria-label="依存情報を取得中"></progress>
+          <p>配布元に問い合わせています。言語の依存一覧は取得できた時点で表示します。</p>
+        </div>
+
         <div id="active" hidden>
           <div id="result-summary" class="result-summary"></div>
+          <nav class="result-nav" aria-label="調査結果内の移動">
+            <a href="#result-title">概要</a>
+            <a href="#export-title">ダウンロード</a>
+            <a href="#r-title" id="language-nav">R の依存</a>
+            <a href="#apt-title">Ubuntu の依存</a>
+            <a href="#review-title">確認事項</a>
+          </nav>
           <section aria-labelledby="verification-title">
             <h3 id="verification-title">ハッシュと実ビルドの確認範囲</h3>
             <div id="verification-scope"></div>
@@ -119,11 +133,6 @@
               <pre id="docker-code"></pre>
             </details>
           </section>
-          <nav class="result-nav" aria-label="調査結果内の移動">
-            <a href="#r-title" id="language-nav">R の依存</a>
-            <a href="#apt-title">Ubuntu の依存</a>
-            <a href="#review-title">確認事項</a>
-          </nav>
           <details class="metadata-details">
             <summary>調査条件とベースイメージ</summary>
             <div id="result-meta" class="result-meta"></div>
@@ -143,5 +152,18 @@
       </p>
     </footer>
   </main>
+  <dialog id="share-dialog" aria-labelledby="share-title" aria-describedby="share-help">
+    <div class="share-head">
+      <h2 id="share-title">調査条件を共有</h2>
+      <button type="button" class="secondary" id="share-close">閉じる</button>
+    </div>
+    <p id="share-help">このリンクを開くと、OS・言語・バージョン・パッケージ名が入力されます。</p>
+    <label for="share-url">共有リンク</label>
+    <input id="share-url" type="url" readonly spellcheck="false">
+    <div class="actions">
+      <button type="button" class="primary" id="share-copy" autofocus>リンクをコピー</button>
+    </div>
+    <p id="copy-status" class="hint" role="status"></p>
+  </dialog>
 </body>
 </html>

@@ -124,6 +124,48 @@ try {
   } else {
     await call("Page.navigate",{url:"http://127.0.0.1:"+server.address().port});
     await until(()=>evaluate("document.querySelector('#r-version')?.options.length > 1"));
+    const local = "http://127.0.0.1:" + server.address().port;
+    await call("Emulation.setDeviceMetricsOverride", {width: 1280, height: 800, deviceScaleFactor: 1, mobile: false});
+    await call("Emulation.setEmulatedMedia", {features: [{name: "prefers-color-scheme", value: "dark"}]});
+    await call("Browser.grantPermissions", {origin: local, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"]});
+    await evaluate(`
+      const field = id => document.getElementById(id);
+      field("target-os").value = "resolute";
+      field("target-os").dispatchEvent(new Event("change"));
+      field("language").value = "python";
+      field("language").dispatchEvent(new Event("change"));
+      field("r-version").value = "custom";
+      field("r-version").dispatchEvent(new Event("change"));
+      field("custom-version").value = "3.15.99";
+      field("packages").value = "numpy requests";
+      field("apt-packages").value = "libstdc++6";
+      field("share-conditions").focus();
+      field("share-conditions").click();`);
+    assert(await evaluate("field('share-dialog').open && field('share-dialog').scrollWidth <= field('share-dialog').clientWidth"));
+    const sharedUrl = await evaluate("field('share-url').value");
+    await evaluate("field('share-copy').click()");
+    await until(() => evaluate("field('copy-status').textContent === 'コピーしました。'"));
+    assert.equal(await evaluate("navigator.clipboard.readText()"), sharedUrl);
+    await evaluate("Object.defineProperty(navigator, 'clipboard', {value: undefined, configurable: true}); field('share-copy').click()");
+    assert(await evaluate("document.activeElement === field('share-url') && field('copy-status').textContent.includes('リンクを選択')"));
+    await call("Input.dispatchKeyEvent", {type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27});
+    await call("Input.dispatchKeyEvent", {type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27});
+    assert(await evaluate("!field('share-dialog').open && document.activeElement === field('share-conditions')"));
+    // A new document must restore all fields without starting a package lookup.
+    await call("Page.navigate", {url: "about:blank"});
+    await until(() => evaluate("location.href === 'about:blank'"));
+    await call("Page.navigate", {url: sharedUrl});
+    await until(() => evaluate("document.getElementById('shared-notice')?.hidden === false"));
+    const fields = await evaluate(`["target-os", "language", "r-version", "custom-version", "packages", "apt-packages"]
+      .map(id => document.getElementById(id).value)`);
+    assert.deepEqual(fields, ["resolute", "python", "custom", "3.15.99", "numpy\nrequests", "libstdc++6"]);
+    assert(await evaluate("document.getElementById('run-status').textContent === '未調査' && " +
+      "!performance.getEntriesByType('resource').some(r => r.name.includes('pypi.org') || r.name.includes('arm64.json.gz'))"));
+    await evaluate("location.hash = 'config=1&os=unknown&lang=r&version=4.5.1'");
+    await until(() => evaluate("document.getElementById('shared-notice').textContent.includes('形式を読み取れません')"));
+    assert.equal(await evaluate("document.getElementById('target-os').value"), "resolute");
+    await call("Page.navigate", {url: local + "/index.html"});
+    await until(() => evaluate("location.pathname === '/index.html' && document.querySelector('#r-version')?.options.length > 1"));
     await evaluate(`
       window.counts={r:0,apt:0,py:0,metadata:0,otherApt:0}; const nativeFetch=window.fetch.bind(window);
       window.fetch=async(u,options)=>{
@@ -156,8 +198,8 @@ try {
     await until(()=>evaluate("el('input-error').textContent.includes('4.5.1')"));
     await evaluate("choose('language','python'); choose('r-version','custom'); enter('custom-version','3.9');enter('packages','Demo');el('submit').click()");
     assert(await evaluate("el('input-error').textContent.includes('3.10')"));
-    await evaluate("choose('language','r');choose('r-version','4.6.1');enter('packages','Demo');el('submit').click()");
-    await until(()=>evaluate("!el('active').hidden && el('verification-scope').textContent.includes('1 件')"));
+    assert(await evaluate("choose('language','r');choose('r-version','4.6.1');enter('packages','Demo');el('submit').click(); !el('waiting').hidden && el('empty').hidden"));
+    await until(()=>evaluate("!el('active').hidden && el('waiting').hidden && el('verification-scope').textContent.includes('1 件')"));
     assert(await evaluate("!el('packages').disabled && el('download-dockerfile').disabled && counts.r===1"));
     await until(()=>evaluate("!el('apt-retry').hidden"));
     assert(await evaluate("el('results').textContent.includes('タイムアウト') && el('download-dockerfile').disabled"));
@@ -172,7 +214,13 @@ try {
     await evaluate("el('apt-retry').click()");
     await until(()=>evaluate("!el('download-dockerfile').disabled"));
     assert(await evaluate("counts.py===1 && counts.metadata===1 && counts.otherApt===2 && el('docker-code').textContent.includes('demo-1.0-py3-none-any.whl')"));
-    console.log("Chromium: supported versions, partial report, timeout, isolated APT retry and recovered Dockerfile verified.");
+    await evaluate("document.querySelector('.result-nav a[href=\"#review-title\"]').click()");
+    assert.equal(await evaluate("location.hash"), "#review-title");
+    const navTop = await evaluate("document.querySelector('.result-nav').getBoundingClientRect().top");
+    assert(Math.abs(navTop) <= 1, "result navigation stays visible while reading the dependency tables");
+    await evaluate("document.querySelector('.result-nav a[href=\"#export-title\"]').click()");
+    assert(await evaluate("el('export-title').getBoundingClientRect().top >= document.querySelector('.result-nav').getBoundingClientRect().bottom"));
+    console.log("Chromium: shared settings, clipboard, result navigation, supported versions, partial report, timeout, isolated APT retry and recovered Dockerfile verified.");
   }
   ws.close();
 } finally { browser?.kill(); server.close(); }

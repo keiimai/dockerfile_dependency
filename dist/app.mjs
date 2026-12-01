@@ -9,6 +9,7 @@ import { CRAN, CRAN_HISTORY, PACKAGE_NAME, R_VERSION, UNIVERSE, inspectR, pinRAr
 
 import { minimumVersions, supportedRuntime } from "./runtime-policy.mjs";
 import { buildEvidence } from "./build-evidence.mjs";
+import { setupSharing } from "./share-settings.mjs";
 
 const $ = (id) => document.getElementById(id);
 const form = $("investigate");
@@ -520,6 +521,7 @@ function render(report, dockerfile) {
   const summaries = section("確認事項", "review-title");
   summaries.append(list(report.notes));
   results.replaceChildren(runtimeSection(result, language, mode), aptSection(apt, aptError, report.aptLoading), summaries);
+  $("waiting").hidden = true;
   $("empty").hidden = true;
   $("active").hidden = false;
   const states = new Set(result.nodes.flatMap(({status, conditionStatus}) => [status, conditionStatus]));
@@ -546,6 +548,7 @@ function clearResult() {
   latest = undefined;
   dockerButton.disabled = reportButton.disabled = true;
   $("active").hidden = true;
+  $("waiting").hidden = true;
   $("empty").hidden = false;
   $("docker-code").textContent = "";
   $("r-archives").value = "";
@@ -639,6 +642,25 @@ function download(filename, type, value) {
 }
 
 updateLanguageFields();
+setupSharing({
+  read() {
+    return {os: release, lang: selectedLanguage, version: enteredVersion(),
+      packages: names(packages.value).join(","), apt: names(aptPackages.value).join(",")};
+  },
+  restore(params) {
+    const os = params.get("os");
+    const lang = params.get("lang");
+    if (!Object.hasOwn(TARGETS, os) || !Object.hasOwn(modes, lang) || !params.has("version")) return false;
+    clearResult();
+    $("input-error").hidden = true;
+    osSelect.value = release = os;
+    language.value = selectedLanguage = lang;
+    updateLanguageFields(params.get("version"));
+    packages.value = names(params.get("packages") ?? "").join("\n");
+    aptPackages.value = names(params.get("apt") ?? "").join("\n");
+    return true;
+  },
+});
 runtimeVersion.addEventListener("change", updateCustomVersion);
 customVersion.addEventListener("input", baseHint);
 language.addEventListener("change", () => {
@@ -784,6 +806,8 @@ form.addEventListener("submit", async (event) => {
   const idOfRequest = generation;
   setBusy(true);
   setStatus("neutral", "公開メタデータ取得中");
+  $("empty").hidden = true;
+  $("waiting").hidden = false;
   try {
     const startedAt = new Date().toISOString();
     const target = TARGETS[release];
@@ -814,7 +838,7 @@ form.addEventListener("submit", async (event) => {
     await finishIndex(report, aptPromise, idOfRequest);
     if (idOfRequest !== generation) return;
     const heading = $("result-title");
-    if (heading.getBoundingClientRect().top >= window.innerHeight) heading.focus();
+    if (!$("share-dialog").open && heading.getBoundingClientRect().top >= window.innerHeight) heading.focus();
   } catch (error) {
     if (idOfRequest !== generation) return;
     clearResult();
