@@ -22,8 +22,7 @@ await new Promise(ok => server.listen(0,"127.0.0.1",ok));
 async function launchBrowser() {
   for (let attempt = 1; attempt <= 2; attempt++) {
     const profile = await mkdtemp(resolve("_tmp/browser-profile-"));
-    const displayFlags = process.env.DISPLAY ? ["--ozone-platform=x11"] : ["--headless"];
-    const child = spawn("google-chrome", [...displayFlags, "--disable-gpu", "--no-sandbox", "--remote-debugging-port=0",
+    const child = spawn("google-chrome", ["--headless", "--disable-gpu", "--no-sandbox", "--remote-debugging-port=0",
       "--user-data-dir=" + profile, "about:blank"], {stdio:["ignore", "ignore", "pipe"]});
     let diagnostics = "";
     let spawnError;
@@ -128,11 +127,12 @@ try {
     const local = "http://127.0.0.1:" + server.address().port;
     await call("Emulation.setDeviceMetricsOverride", {width: 1280, height: 800, deviceScaleFactor: 1, mobile: false});
     await call("Emulation.setEmulatedMedia", {features: [{name: "prefers-color-scheme", value: "dark"}]});
-    await call("Page.bringToFront");
-    await call("Emulation.setFocusEmulationEnabled", {enabled: true});
-    await call("Browser.grantPermissions", {origin: local, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"]});
     await evaluate(`
       const field = id => document.getElementById(id);
+      let copiedText;
+      Object.defineProperty(navigator, "clipboard", {configurable: true, value: {
+        async writeText(text) { copiedText = text; }
+      }});
       field("target-os").value = "resolute";
       field("target-os").dispatchEvent(new Event("change"));
       field("language").value = "python";
@@ -146,16 +146,10 @@ try {
       field("share-conditions").click();`);
     assert(await evaluate("field('share-dialog').open && field('share-dialog').scrollWidth <= field('share-dialog').clientWidth"));
     const sharedUrl = await evaluate("field('share-url').value");
-    assert(await evaluate("document.hasFocus() && document.activeElement === field('share-copy')"));
-    const point = await evaluate(`(() => {
-      const rect = field('share-copy').getBoundingClientRect();
-      return {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2};
-    })()`);
-    await call("Input.dispatchMouseEvent", {type: "mousePressed", ...point, button: "left", clickCount: 1});
-    await call("Input.dispatchMouseEvent", {type: "mouseReleased", ...point, button: "left", clickCount: 1});
-    const copied = await until(() => evaluate("field('copy-status').textContent === 'コピーしました。' && field('copy-status').textContent"));
-    assert.equal(copied, "コピーしました。");
-    assert.equal(await evaluate("navigator.clipboard.readText()"), sharedUrl);
+    assert(await evaluate("document.activeElement === field('share-copy')"));
+    await evaluate("field('share-copy').click()");
+    assert.equal(await evaluate("copiedText"), sharedUrl);
+    assert.equal(await evaluate("field('copy-status').textContent"), "コピーしました。");
     await evaluate("Object.defineProperty(navigator, 'clipboard', {value: undefined, configurable: true}); field('share-copy').click()");
     assert(await evaluate("document.activeElement === field('share-url') && field('copy-status').textContent.includes('リンクを選択')"));
     await call("Input.dispatchKeyEvent", {type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27});

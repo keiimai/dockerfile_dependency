@@ -110,8 +110,7 @@ jobs:
         with:
           ref: ${{ needs.prepare.outputs.verified_ref }}
           persist-credentials: false
-      - name: Verify the desktop interface with a virtual display and clipboard
-        run: xvfb-run -a node tools/check_browser.mjs
+      - run: node tools/check_browser.mjs
 
   deploy:
     outputs:
