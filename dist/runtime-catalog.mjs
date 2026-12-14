@@ -19,7 +19,7 @@ export default {
         "arm64": "sha256:1ad536779cc2354f075fd28e9a67dea895b4605def6299a3a81d555a2e4ca925"
       }
     },
-    "snapshot": "20261127T210000Z"
+    "snapshot": "20261214T075824Z"
   },
   "pythonHashEvidence": {
     "3.10.0": {
@@ -427,6 +427,11 @@ export default {
       "method": "python-release-sha256",
       "source": "https://www.python.org/downloads/release/python-31410/"
     },
+    "3.14.11": {
+      "checkedAt": "2026-12-14T19:58:24.646063+00:00",
+      "method": "python-release-sha256",
+      "source": "https://www.python.org/downloads/release/python-31411/"
+    },
     "3.14.2": {
       "checkedAt": "2026-11-28T01:43:34.581086+00:00",
       "method": "sigstore-declared-digest",
@@ -481,6 +486,11 @@ export default {
       "checkedAt": "2026-11-28T01:43:34.602461+00:00",
       "method": "python-release-sha256",
       "source": "https://www.python.org/downloads/release/python-3152/"
+    },
+    "3.15.3": {
+      "checkedAt": "2026-12-14T19:58:24.643854+00:00",
+      "method": "python-release-sha256",
+      "source": "https://www.python.org/downloads/release/python-3153/"
     }
   },
   "pythonSeries": {
@@ -488,8 +498,8 @@ export default {
     "3.11": "3.11.18",
     "3.12": "3.12.16",
     "3.13": "3.13.18",
-    "3.14": "3.14.10",
-    "3.15": "3.15.2"
+    "3.14": "3.14.11",
+    "3.15": "3.15.3"
   },
   "pythonSources": {
     "3.10.0": "c4e0cbad57c90690cb813fb4663ef670b4d0f587d8171e2c42bd4c9245bd2758",
@@ -573,6 +583,7 @@ export default {
     "3.14.0": "88d2da4eed42fa9a5f42ff58a8bc8988881bd6c547e297e46682c2687638a851",
     "3.14.1": "8343f001dede23812c7e9c6064f776bade2ef5813f46f0ae4b5a4c10c9069e9a",
     "3.14.10": "9e4996c19ae5a3df31f10c37723661f71d3455d73bd005f79df7098e5cc13192",
+    "3.14.11": "f5ef0f2eee3292c1f4bc08318f5325fa1fbb050d1f1182ec44f261492281a1c4",
     "3.14.2": "c609e078adab90e2c6bacb6afafacd5eaf60cd94cf670f1e159565725fcd448d",
     "3.14.3": "d7fe130d0501ae047ca318fa92aa642603ab6f217901015a1df6ce650d5470cd",
     "3.14.4": "b4c059d5895f030e7df9663894ce3732bfa1b32cd3ab2883980266a45ce3cb3b",
@@ -583,7 +594,8 @@ export default {
     "3.14.9": "8b47e85ee67e93945e93620a051a8f44bfc1e9735ed67075d166f4a74b7a060b",
     "3.15.0": "438596cac081036d3c1d532ab7e7335eeb35567bc961749a0d5797176db0db68",
     "3.15.1": "133d85e118dc32621cda1d9d1d7d9694fe0c5e82bc339a7d528c109fe8b36387",
-    "3.15.2": "f74e1db0eabd651cd01e4e2a00201bd41866abe74869ab716f9bf33cbbaa0943"
+    "3.15.2": "f74e1db0eabd651cd01e4e2a00201bd41866abe74869ab716f9bf33cbbaa0943",
+    "3.15.3": "c2ff884704a084b8c9ef7b63f4ab2f1c533901fad36be52cfac6835be8e6baf6"
   },
   "resolute": {
     "python": "3.14.4",
@@ -592,6 +604,6 @@ export default {
         "arm64": "sha256:563df7ef8fab73beb884ee5ddcd99c56bf3309d9aa869b2468c7fb5dcf2ef9e9"
       }
     },
-    "snapshot": "20261127T210000Z"
+    "snapshot": "20261214T075824Z"
   }
 };

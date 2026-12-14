@@ -82,5 +82,57 @@ export default [
       "ctypes",
       "readline"
     ]
+  },
+  {
+    "scope": "python-runtime",
+    "status": "passed",
+    "series": "3.15",
+    "version": "3.15.3",
+    "release": "noble",
+    "recipe": "b595ac00f7b1373b0c373eea71316ca7b6017b2acdc3b13639b5f267273f55a2",
+    "image": "ubuntu:24.04@sha256:9c7f200c07e3d4a03e7249d2c16bf66a51120fb876aa2242cf31451412543289",
+    "platform": "linux/arm64",
+    "sha256": "c2ff884704a084b8c9ef7b63f4ab2f1c533901fad36be52cfac6835be8e6baf6",
+    "snapshot": "20261214T075824Z",
+    "checkedAt": "2026-12-14T20:02:41.650Z",
+    "source": "https://github.com/keiimai/dockerfile_dependency/actions/runs/49378996923",
+    "checks": [
+      "arm64",
+      "python_version",
+      "venv",
+      "ssl",
+      "sqlite3",
+      "bz2",
+      "lzma",
+      "zlib",
+      "ctypes",
+      "readline"
+    ]
+  },
+  {
+    "scope": "python-runtime",
+    "status": "passed",
+    "series": "3.15",
+    "version": "3.15.3",
+    "release": "resolute",
+    "recipe": "0cf00b60b368526271ea0d71c64c7481c7d50b709fcff5d9a97eccecd8a4e461",
+    "image": "ubuntu:26.04@sha256:7e7957462d7b6db141de67623f46135d82a6bc131bc2ff369aedfccfa91c0a1b",
+    "platform": "linux/arm64",
+    "sha256": "c2ff884704a084b8c9ef7b63f4ab2f1c533901fad36be52cfac6835be8e6baf6",
+    "snapshot": "20261214T075824Z",
+    "checkedAt": "2026-12-14T20:04:45.946Z",
+    "source": "https://github.com/keiimai/dockerfile_dependency/actions/runs/49378996923",
+    "checks": [
+      "arm64",
+      "python_version",
+      "venv",
+      "ssl",
+      "sqlite3",
+      "bz2",
+      "lzma",
+      "zlib",
+      "ctypes",
+      "readline"
+    ]
   }
 ];
